@@ -3488,10 +3488,23 @@ a {
     padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Compact Sleek Top Nav */
+  /* Compact Sleek Top Nav (Shifted down 10mm for phone status bar / notch safe clearance) */
   .top-nav {
-    padding: 0.65rem 1rem;
+    padding-top: calc(10mm + 0.65rem); /* Fallback chuẩn 10mm */
+    padding-top: calc(max(10mm, env(safe-area-inset-top, 0px)) + 0.65rem);
+    padding-bottom: 0.65rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
     height: auto;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  }
+
+  [data-theme="dark"] .top-nav {
+    background: rgba(19, 26, 43, 0.92);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   }
 
   .brand-logo {
