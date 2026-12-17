@@ -1131,13 +1131,13 @@
         </div>
 
         <div class="modal-body auth-modal-body">
-          <!-- Manual Login Form (Pre-filled admin / 1612 as requested) -->
+          <!-- Manual Login Form -->
           <form id="form-login" class="auth-form" onsubmit="return false;">
             <div class="form-group">
               <label for="input-login-username">
                 <i data-lucide="user"></i> <strong>Tên đăng nhập (ID):</strong>
               </label>
-              <input type="text" id="input-login-username" class="custom-input" value="admin" placeholder="Nhập tên đăng nhập..." autocomplete="username">
+              <input type="text" id="input-login-username" class="custom-input" value="" placeholder="Nhập tên đăng nhập (VD: admin, bql, kythuat...)" autocomplete="username">
             </div>
 
             <div class="form-group">
@@ -1145,12 +1145,11 @@
                 <i data-lucide="lock"></i> <strong>Mật khẩu (Password / PIN):</strong>
               </label>
               <div class="password-input-wrapper">
-                <input type="password" id="input-login-password" class="custom-input" value="1612" placeholder="Nhập mật khẩu..." autocomplete="current-password">
+                <input type="password" id="input-login-password" class="custom-input" value="" placeholder="Nhập mật khẩu..." autocomplete="current-password">
                 <button type="button" id="btn-toggle-password-visibility" class="btn-eye" title="Hiện/ẩn mật khẩu">
                   <i data-lucide="eye" id="eye-icon"></i>
                 </button>
               </div>
-              <small class="form-hint">Mật khẩu điền sẵn lập trình: <code>1612</code></small>
             </div>
 
             <div id="login-error-msg" class="login-error hidden"></div>
@@ -1162,57 +1161,6 @@
               </button>
             </div>
           </form>
-
-          <!-- Quick Account Switcher Chips for Easy Testing -->
-          <div class="quick-accounts-section">
-            <label class="quick-accounts-label">
-              <i data-lucide="zap"></i> Hoặc chọn nhanh tài khoản bộ phận để kiểm thử:
-            </label>
-            <div class="quick-accounts-grid" id="quick-accounts-grid">
-              <button type="button" class="quick-user-chip active" data-username="admin" data-password="1612">
-                <span class="quick-chip-icon">👑</span>
-                <div class="quick-chip-text">
-                  <strong>admin</strong>
-                  <small>Quản Trị & Duyệt (*)</small>
-                </div>
-              </button>
-              <button type="button" class="quick-user-chip" data-username="bql" data-password="1612">
-                <span class="quick-chip-icon">🛡️</span>
-                <div class="quick-chip-text">
-                  <strong>bql</strong>
-                  <small>Ban Quản Lý (Xem 5 phòng)</small>
-                </div>
-              </button>
-              <button type="button" class="quick-user-chip" data-username="kythuat" data-password="1612">
-                <span class="quick-chip-icon">🏛️</span>
-                <div class="quick-chip-text">
-                  <strong>kythuat</strong>
-                  <small>Kỹ Thuật (Chỉ xem)</small>
-                </div>
-              </button>
-              <button type="button" class="quick-user-chip" data-username="sanxuat" data-password="1612">
-                <span class="quick-chip-icon">🏭</span>
-                <div class="quick-chip-text">
-                  <strong>sanxuat</strong>
-                  <small>Sản Xuất (Chỉ xem)</small>
-                </div>
-              </button>
-              <button type="button" class="quick-user-chip" data-username="kinhdoanh" data-password="1612">
-                <span class="quick-chip-icon">💼</span>
-                <div class="quick-chip-text">
-                  <strong>kinhdoanh</strong>
-                  <small>Kinh Doanh (Chỉ xem)</small>
-                </div>
-              </button>
-              <button type="button" class="quick-user-chip" data-username="hcns" data-password="1612">
-                <span class="quick-chip-icon">📑</span>
-                <div class="quick-chip-text">
-                  <strong>hcns</strong>
-                  <small>Hành Chính - NS (Chỉ xem)</small>
-                </div>
-              </button>
-            </div>
-          </div>
 
           <!-- Active Account Card (Shown when logged in) -->
           <div class="current-account-card" id="current-account-card" style="display: none;">
@@ -1269,7 +1217,7 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/data.js?v=20261022c"></script>
-  <script src="js/app.js?v=20261022b"></script>
+  <script src="js/data.js?v=20261215a"></script>
+  <script src="js/app.js?v=20261215a"></script>
 </body>
 </html>

@@ -472,20 +472,31 @@ const AuthStore = {
   },
 
   setRemoteAccounts(accounts) {
-    if (!Array.isArray(accounts) || accounts.length === 0) return;
+    if (!Array.isArray(accounts) || accounts.length === 0) return { invalidated: false };
     try {
       localStorage.setItem(STORAGE_KEYS.REMOTE_ACCOUNTS, JSON.stringify(accounts));
-      // Nếu user đang đăng nhập có trong danh sách mới, cập nhật lại thông tin quyền và họ tên
+      // Nếu user đang đăng nhập có trong danh sách mới, kiểm tra mật khẩu còn khớp không
       const current = this.getCurrentUser();
       if (current) {
         const updated = accounts.find(a => a.username.toLowerCase() === current.username.toLowerCase());
-        if (updated) {
-          this.setCurrentUser(updated);
+        const currentPass = (current.password || '').toString().trim();
+        const updatedPass = updated ? (updated.password || '').toString().trim() : '';
+
+        if (!updated || updatedPass !== currentPass) {
+          // Tài khoản bị xóa hoặc mật khẩu đã thay đổi trên Google Sheets -> Bắt buộc đăng xuất
+          this.logout();
+          const reason = !updated ? 'deleted' : 'password_changed';
+          if (typeof window !== 'undefined' && typeof window.onAuthSessionInvalidated === 'function') {
+            window.onAuthSessionInvalidated(reason);
+          }
+          return { invalidated: true, reason };
         }
+        this.setCurrentUser(updated);
       }
     } catch (e) {
       console.error('Không thể lưu remote accounts:', e);
     }
+    return { invalidated: false };
   },
 
   getCurrentUser() {
@@ -531,7 +542,8 @@ const AuthStore = {
 
     const accounts = this.getAccounts();
     const user = accounts.find(u => 
-      u.username.toLowerCase() === cleanUser && u.password === cleanPass
+      (u.username || '').toString().trim().toLowerCase() === cleanUser &&
+      (u.password || '').toString().trim() === cleanPass
     );
 
     if (user) {

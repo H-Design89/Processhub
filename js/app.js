@@ -18,7 +18,9 @@ const AppState = {
   groupBy: 'none',  // 'none' | 'department'
   collapsedGroups: new Set(),
   activePreviewDoc: null,
-  currentUser: null
+  currentUser: null,
+  accountsSynced: false,
+  initialSyncPromise: null
 };
 
 // DOM Elements Cache
@@ -454,17 +456,6 @@ function bindEventListeners() {
     DOM.btnTogglePasswordVisibility.addEventListener('click', togglePasswordVisibility);
   }
 
-  // Quick account switcher chips
-  document.querySelectorAll('.quick-user-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const uName = chip.getAttribute('data-username');
-      const uPass = chip.getAttribute('data-password');
-      if (DOM.inputLoginUsername) DOM.inputLoginUsername.value = uName;
-      if (DOM.inputLoginPassword) DOM.inputLoginPassword.value = uPass;
-      handleLoginSubmit();
-    });
-  });
-
   // Login form submission
   if (DOM.formLogin) {
     DOM.formLogin.addEventListener('submit', (e) => {
@@ -884,6 +875,20 @@ function getAccessibleDocuments() {
  * Load Initial Data
  */
 async function loadInitialData() {
+  // Đăng ký callback xử lý khi mật khẩu trên Google Sheets thay đổi
+  window.onAuthSessionInvalidated = (reason) => {
+    AppState.currentUser = null;
+    updateAuthUI();
+    AppState.selectedDepartment = 'all';
+    populateDepartmentOptions();
+    applyFiltersAndRender();
+    const msg = reason === 'deleted'
+      ? 'Tài khoản của bạn đã bị thu hồi trên hệ thống. Vui lòng liên hệ Quản trị viên.'
+      : 'Mật khẩu tài khoản đã được thay đổi trên Google Sheets. Vui lòng đăng nhập lại!';
+    showToast(msg, 'warning');
+    openLoginModal(true);
+  };
+
   AppState.currentUser = AuthStore.getCurrentUser();
   updateAuthUI();
 
@@ -894,24 +899,29 @@ async function loadInitialData() {
 
   const sheetConfig = DataStore.getSheetConfig();
   if (sheetConfig && sheetConfig.sheetId) {
-    try {
-      updateDataStatusBadge(false, 'Đang đồng bộ Google Sheets...');
-      const docs = await fetchGoogleSheetData(sheetConfig.sheetId, sheetConfig.tabName);
-      if (docs && docs.length > 0) {
-        AppState.allDocuments = docs;
-        DataStore.setDocuments(docs);
-        updateDataStatusBadge(true, 'Đã đồng bộ Google Sheets');
-        showToast(`Đã đồng bộ thành công ${docs.length} tài liệu từ Google Sheets!`, 'success');
-      } else {
+    AppState.initialSyncPromise = (async () => {
+      try {
+        updateDataStatusBadge(false, 'Đang đồng bộ Google Sheets...');
+        const docs = await fetchGoogleSheetData(sheetConfig.sheetId, sheetConfig.tabName);
+        AppState.accountsSynced = true;
+        AppState.currentUser = AuthStore.getCurrentUser();
+        if (docs && docs.length > 0) {
+          AppState.allDocuments = docs;
+          DataStore.setDocuments(docs);
+          updateDataStatusBadge(true, 'Đã đồng bộ Google Sheets');
+          showToast(`Đã đồng bộ thành công ${docs.length} tài liệu từ Google Sheets!`, 'success');
+        } else {
+          AppState.allDocuments = DataStore.getDocuments();
+          updateDataStatusBadge(false, 'Chưa đồng bộ Google Sheets');
+        }
+      } catch (err) {
+        console.warn('Không thể đồng bộ Google Sheet ngay lúc này, dùng cache:', err);
         AppState.allDocuments = DataStore.getDocuments();
         updateDataStatusBadge(false, 'Chưa đồng bộ Google Sheets');
+        showToast('Đang tải dữ liệu từ bộ nhớ tạm.', 'warning');
       }
-    } catch (err) {
-      console.warn('Không thể đồng bộ Google Sheet ngay lúc này, dùng cache:', err);
-      AppState.allDocuments = DataStore.getDocuments();
-      updateDataStatusBadge(false, 'Chưa đồng bộ Google Sheets');
-      showToast('Đang tải dữ liệu từ bộ nhớ tạm.', 'warning');
-    }
+    })();
+    await AppState.initialSyncPromise;
   } else {
     // Use cached or mock data
     AppState.allDocuments = DataStore.getDocuments();
@@ -1400,7 +1410,7 @@ function renderDocumentsDisplay() {
       if (emptyTitle) emptyTitle.textContent = 'Chưa đăng nhập hệ thống';
       if (emptyText) emptyText.textContent = 'Vui lòng đăng nhập với tài khoản và mật khẩu được cấp để tra cứu các quy trình, hướng dẫn của phòng ban.';
       if (resetBtn) {
-        resetBtn.innerHTML = '<i data-lucide="log-in"></i> Đăng nhập ngay (admin / 1612)';
+        resetBtn.innerHTML = '<i data-lucide="log-in"></i> Đăng nhập ngay';
         resetBtn.onclick = () => openLoginModal(true);
       }
     } else {
@@ -2230,65 +2240,22 @@ function updateAuthUI() {
 }
 
 /**
- * Render Quick Account Switcher Chips dynamically based on AuthStore.getAccounts()
+ * Quick Account Switcher disabled for production password security
  */
 function renderQuickAccountsGrid() {
   const container = DOM.quickAccountsGrid || document.getElementById('quick-accounts-grid');
-  if (!container) return;
-
-  const accounts = AuthStore.getAccounts();
-  const currentUser = AppState.currentUser;
-
-  container.innerHTML = accounts.map(acc => {
-    const isActive = currentUser && currentUser.username.toLowerCase() === acc.username.toLowerCase();
-    let emoji = '💼';
-    const isUserAdmin = acc.role === 'Admin' || acc.username.toLowerCase() === 'admin';
-    const isUserBQL = acc.role === 'Ban Quản Lý' || acc.username.toLowerCase() === 'bql' || (acc.department && acc.department.includes('Ban Quản Lý'));
-    if (isUserAdmin) emoji = '👑';
-    else if (isUserBQL) emoji = '🛡️';
-    else if (acc.department.includes('Kỹ Thuật') || acc.department.includes('Thiết Kế')) emoji = '🏛️';
-    else if (acc.department.includes('Sản Xuất')) emoji = '🏭';
-    else if (acc.department.includes('Kinh Doanh')) emoji = '💼';
-    else if (acc.department.includes('Hành Chính') || acc.department.includes('Nhân Sự')) emoji = '📑';
-
-    const shortAllowed = isUserAdmin
-      ? 'Quản trị & Duyệt (*)'
-      : (isUserBQL
-          ? 'Xem 5 phòng (*)'
-          : (acc.allowedDepartments ? acc.allowedDepartments.map(d => d.replace('Bộ phận ', '')).join(' + ') + ' (Chỉ xem)' : acc.department + ' (Chỉ xem)'));
-
-    return `
-      <button type="button" class="quick-user-chip ${isActive ? 'active' : ''}" data-username="${escapeHtml(acc.username)}" data-password="${escapeHtml(acc.password)}">
-        <span class="quick-chip-icon">${emoji}</span>
-        <div class="quick-chip-text">
-          <strong>${escapeHtml(acc.username)}</strong>
-          <small>${escapeHtml(shortAllowed)}</small>
-        </div>
-      </button>
-    `;
-  }).join('');
-
-  container.querySelectorAll('.quick-user-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const uName = chip.getAttribute('data-username');
-      const uPass = chip.getAttribute('data-password');
-      if (DOM.inputLoginUsername) DOM.inputLoginUsername.value = uName;
-      if (DOM.inputLoginPassword) DOM.inputLoginPassword.value = uPass;
-      handleLoginSubmit();
-    });
-  });
+  if (container) container.innerHTML = '';
 }
 
 function openLoginModal(isMandatory = false) {
   if (!DOM.modalLogin) return;
   updateAuthUI();
 
-  // Prefill admin / 1612 by default for convenience
   if (DOM.inputLoginUsername) {
-    DOM.inputLoginUsername.value = 'admin';
+    DOM.inputLoginUsername.value = '';
   }
   if (DOM.inputLoginPassword) {
-    DOM.inputLoginPassword.value = '1612';
+    DOM.inputLoginPassword.value = '';
   }
 
   if (DOM.loginErrorMsg) {
@@ -2298,10 +2265,9 @@ function openLoginModal(isMandatory = false) {
 
   DOM.modalLogin.classList.remove('hidden');
 
-  // Focus submit button so pressing Enter or clicking immediately logs in
-  if (DOM.btnSubmitLogin) {
+  if (DOM.inputLoginUsername) {
     setTimeout(() => {
-      DOM.btnSubmitLogin.focus();
+      DOM.inputLoginUsername.focus();
     }, 120);
   }
 
@@ -2324,7 +2290,7 @@ function togglePasswordVisibility() {
   }
 }
 
-function handleLoginSubmit() {
+async function handleLoginSubmit() {
   const username = DOM.inputLoginUsername ? DOM.inputLoginUsername.value.trim() : '';
   const password = DOM.inputLoginPassword ? DOM.inputLoginPassword.value.trim() : '';
 
@@ -2333,35 +2299,89 @@ function handleLoginSubmit() {
       DOM.loginErrorMsg.textContent = 'Vui lòng nhập tên tài khoản!';
       DOM.loginErrorMsg.classList.remove('hidden');
     }
+    if (DOM.inputLoginUsername) DOM.inputLoginUsername.focus();
     return;
   }
 
-  const result = AuthStore.login(username, password);
-  if (result.success) {
-    AppState.currentUser = result.user;
-    updateAuthUI();
-    AppState.selectedDepartment = 'all';
-    populateDepartmentOptions();
-    applyFiltersAndRender();
-    closeLoginModal();
-    const deptInfo = result.user.allowedDepartments.includes('*') 
-      ? 'Toàn bộ 5 bộ phận' 
-      : result.user.allowedDepartments.join(', ');
-    showToast(`Đã đăng nhập: ${result.user.fullName} (${deptInfo})`, 'success');
-  } else {
+  if (!password) {
     if (DOM.loginErrorMsg) {
-      DOM.loginErrorMsg.textContent = result.message || 'Sai tên đăng nhập hoặc mật khẩu!';
+      DOM.loginErrorMsg.textContent = 'Vui lòng nhập mật khẩu!';
       DOM.loginErrorMsg.classList.remove('hidden');
     }
-    showToast(result.message || 'Đăng nhập không thành công', 'warning');
+    if (DOM.inputLoginPassword) DOM.inputLoginPassword.focus();
+    return;
+  }
+
+  if (DOM.loginErrorMsg) {
+    DOM.loginErrorMsg.classList.add('hidden');
+    DOM.loginErrorMsg.textContent = '';
+  }
+
+  // Luôn đồng bộ danh sách tài khoản mới nhất từ Google Sheets trước khi kiểm tra mật khẩu
+  const sheetConfig = DataStore.getSheetConfig();
+  const prevBtnHtml = DOM.btnSubmitLogin ? DOM.btnSubmitLogin.innerHTML : '';
+  if (DOM.btnSubmitLogin) {
+    DOM.btnSubmitLogin.disabled = true;
+    DOM.btnSubmitLogin.innerHTML = '<i data-lucide="loader-2" class="spin"></i> <span>Đang xác thực...</span>';
+    initLucideIcons();
+  }
+
+  try {
+    if (sheetConfig && sheetConfig.sheetId) {
+      try {
+        if (AppState.initialSyncPromise && !AppState.accountsSynced) {
+          await AppState.initialSyncPromise;
+        }
+        // Làm mới trực tiếp từ Google Sheets để mật khẩu vừa đổi có hiệu lực ngay lập tức
+        const latestDocs = await fetchGoogleSheetData(sheetConfig.sheetId, sheetConfig.tabName);
+        AppState.accountsSynced = true;
+        if (latestDocs && latestDocs.length > 0) {
+          AppState.allDocuments = latestDocs;
+          DataStore.setDocuments(latestDocs);
+          updateDataStatusBadge(true, 'Đã đồng bộ Google Sheets');
+        }
+      } catch (syncErr) {
+        console.warn('Không thể làm mới danh sách tài khoản từ Google Sheets:', syncErr);
+      }
+    }
+
+    const result = AuthStore.login(username, password);
+    if (result.success) {
+      AppState.currentUser = result.user;
+      updateAuthUI();
+      AppState.selectedDepartment = 'all';
+      populateDepartmentOptions();
+      applyFiltersAndRender();
+      closeLoginModal();
+      const deptInfo = result.user.allowedDepartments.includes('*') 
+        ? 'Toàn bộ 5 bộ phận' 
+        : result.user.allowedDepartments.join(', ');
+      showToast(`Đã đăng nhập: ${result.user.fullName} (${deptInfo})`, 'success');
+    } else {
+      if (DOM.loginErrorMsg) {
+        DOM.loginErrorMsg.textContent = result.message || 'Sai tên đăng nhập hoặc mật khẩu!';
+        DOM.loginErrorMsg.classList.remove('hidden');
+      }
+      showToast(result.message || 'Đăng nhập không thành công', 'warning');
+      if (DOM.inputLoginPassword) {
+        DOM.inputLoginPassword.value = '';
+        DOM.inputLoginPassword.focus();
+      }
+    }
+  } finally {
+    if (DOM.btnSubmitLogin) {
+      DOM.btnSubmitLogin.disabled = false;
+      DOM.btnSubmitLogin.innerHTML = prevBtnHtml || '<i data-lucide="log-in"></i> <span>Đăng Nhập Ngay</span>';
+      initLucideIcons();
+    }
   }
 }
 
 function handleLogout() {
   AuthStore.logout();
   AppState.currentUser = null;
-  if (DOM.inputLoginUsername) DOM.inputLoginUsername.value = 'admin';
-  if (DOM.inputLoginPassword) DOM.inputLoginPassword.value = '1612';
+  if (DOM.inputLoginUsername) DOM.inputLoginUsername.value = '';
+  if (DOM.inputLoginPassword) DOM.inputLoginPassword.value = '';
   updateAuthUI();
   AppState.selectedDepartment = 'all';
   populateDepartmentOptions();
