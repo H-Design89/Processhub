@@ -19,7 +19,7 @@ const STORAGE_KEYS = {
 };
 
 // Default NotebookLM AI Assistant Link (Sổ tay Trợ lý AI chính thức của H-Design)
-const DEFAULT_NOTEBOOKLM_URL = 'https://notebooklm.google.com/notebook/238a94aa-0f51-468f-8e40-84d5628f3a4f';
+const DEFAULT_NOTEBOOKLM_URL = 'https://notebook.google.com/notebook/0a7b31ac-c078-446a-8c0c-6dd7b2eeba59?authuser=1';
 
 // Default Google Apps Script Web App URL (Tự động đồng bộ với Google Sheets của H-Design)
 const DEFAULT_SHEET_CONFIG = {
@@ -1024,16 +1024,11 @@ async function fetchGoogleSheetData(sheetId, tabName = '') {
       DataStore.setVersionHistory(result.history);
     }
 
-    // Tự động nhận link AI Assistant từ Google Sheets Web App nếu có
+    // Tự động nhận link AI Assistant từ Google Sheets Web App nếu có (luôn đồng bộ theo Google Sheets)
     if (result.notebookLmUrl && typeof result.notebookLmUrl === 'string' && result.notebookLmUrl.trim()) {
       const remoteAiUrl = result.notebookLmUrl.trim();
       localStorage.setItem(STORAGE_KEYS.SHEET_AI_URL, remoteAiUrl);
-      
-      const currentManualUrl = localStorage.getItem(STORAGE_KEYS.NOTEBOOKLM_URL);
-      // Chỉ ghi đè vào NOTEBOOKLM_URL nếu máy chưa có, hoặc máy đang dùng link mặc định, hoặc remote đã được người dùng đổi mới khác link mẫu
-      if (!currentManualUrl || currentManualUrl === DEFAULT_NOTEBOOKLM_URL || remoteAiUrl !== DEFAULT_NOTEBOOKLM_URL) {
-        localStorage.setItem(STORAGE_KEYS.NOTEBOOKLM_URL, remoteAiUrl);
-      }
+      localStorage.setItem(STORAGE_KEYS.NOTEBOOKLM_URL, remoteAiUrl);
     }
 
     // Tự động nhận danh sách Tài Khoản & Phân Quyền từ Google Sheets (Tab TaiKhoan) nếu có

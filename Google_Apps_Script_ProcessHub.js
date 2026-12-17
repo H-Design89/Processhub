@@ -216,7 +216,7 @@ function setupProcessHubSheets() {
   sheetConfig.setFrozenRows(1);
 
   var sampleConfigData = [
-    ["Link Trợ lý AI NotebookLM", "https://notebooklm.google.com/notebook/238a94aa-0f51-468f-8e40-84d5628f3a4f", "Dán link sổ tay NotebookLM vào ô này. Toàn bộ web ProcessHub của nhân viên sẽ tự động mở link này."],
+    ["Link Trợ lý AI NotebookLM", "https://notebook.google.com/notebook/0a7b31ac-c078-446a-8c0c-6dd7b2eeba59?authuser=1", "Dán link sổ tay NotebookLM vào ô này. Toàn bộ web ProcessHub của nhân viên sẽ tự động mở link này."],
     ["Tên thương hiệu hệ thống", "H-Design ProcessHub", "Tên hiển thị trên thanh tiêu đề trang web"],
     ["Hotline hỗ trợ kỹ thuật", "0900.xxx.xxx", "Số điện thoại hỗ trợ kỹ thuật nội bộ"]
   ];
